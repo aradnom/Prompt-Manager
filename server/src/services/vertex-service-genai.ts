@@ -5,28 +5,13 @@ import { getModelInfo, getClosestThinkingLevel } from "@shared/llm/model-info";
 import type { ThinkingLevel as AppThinkingLevel } from "@shared/llm/types";
 import { GoogleGenAI, ThinkingLevel } from "@google/genai";
 
-// Map our thinking levels to Google's ThinkingLevel for Gemini 3 Flash
-const FLASH_THINKING_LEVELS: Record<AppThinkingLevel, ThinkingLevel> = {
+// Map our thinking levels to Google's ThinkingLevel. Which levels a given model
+// accepts is declared in the model registry.
+const THINKING_LEVELS: Record<AppThinkingLevel, ThinkingLevel> = {
   minimal: ThinkingLevel.MINIMAL,
-  low: ThinkingLevel.MINIMAL, // Flash has no LOW; round down to MINIMAL
+  low: ThinkingLevel.LOW,
   medium: ThinkingLevel.MEDIUM,
   high: ThinkingLevel.HIGH,
-};
-
-// Map our thinking levels to Google's ThinkingLevel for Gemini 3 Pro
-const PRO_THINKING_LEVELS: Record<AppThinkingLevel, ThinkingLevel> = {
-  minimal: ThinkingLevel.LOW, // Pro's lowest is LOW
-  low: ThinkingLevel.LOW,
-  medium: ThinkingLevel.LOW, // Pro doesn't have medium, fall back to low
-  high: ThinkingLevel.HIGH,
-};
-
-// Map our thinking levels to budget tokens for Gemini 2.5 models
-const THINKING_BUDGETS: Record<AppThinkingLevel, number> = {
-  minimal: 1024, // floor budget, same as low
-  low: 1024,
-  medium: 8192,
-  high: 32768,
 };
 
 export class VertexServiceGenAI {
@@ -90,36 +75,32 @@ export class VertexServiceGenAI {
     const modelId = userModel || this.config.vertex.model;
     const modelInfo = getModelInfo("vertex", modelId);
 
-    // Build thinking config (only if enabled and model supports it)
+    // Build thinking config
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     const thinkingConfig: any = { includeThoughts: false };
-    let thinkingDescription = "off";
+    let level: AppThinkingLevel | undefined;
 
     if (request.thinking?.enabled && modelInfo?.hasThinking) {
-      const level = request.thinking.level || "low";
-      const effectiveLevel = getClosestThinkingLevel("vertex", modelId, level);
+      level = getClosestThinkingLevel(
+        "vertex",
+        modelId,
+        request.thinking.level || "low",
+      );
+    } else if (
+      modelInfo?.thinkingOff === "minimal" ||
+      modelInfo?.thinkingOff === "low"
+    ) {
+      // Gemini 3+ can't fully turn thinking off, so use the model's lowest level
+      level = modelInfo.thinkingOff;
+    }
 
-      if (modelId.includes("3-flash")) {
-        // Gemini 3 Flash uses MINIMAL, MEDIUM, HIGH
-        thinkingConfig.thinkingLevel =
-          FLASH_THINKING_LEVELS[effectiveLevel || "low"];
-        thinkingDescription = `level=${effectiveLevel}`;
-      } else if (modelId.includes("3-pro")) {
-        // Gemini 3 Pro uses LOW, HIGH
-        thinkingConfig.thinkingLevel =
-          PRO_THINKING_LEVELS[effectiveLevel || "low"];
-        thinkingDescription = `level=${effectiveLevel}`;
-      } else if (modelId.includes("2.5")) {
-        // Gemini 2.5 uses budget_tokens
-        thinkingConfig.thinkingBudget =
-          THINKING_BUDGETS[effectiveLevel || "low"];
-        thinkingDescription = `budget=${thinkingConfig.thinkingBudget}`;
-      }
+    if (level) {
+      thinkingConfig.thinkingLevel = THINKING_LEVELS[level];
     }
 
     try {
       console.debug(
-        `GenAI SDK: Generating content with model: ${modelId}, thinking: ${thinkingDescription}`,
+        `GenAI SDK: Generating content with model: ${modelId}, thinking: ${level || "default"}`,
       );
 
       // eslint-disable-next-line @typescript-eslint/no-explicit-any

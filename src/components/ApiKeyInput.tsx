@@ -120,7 +120,7 @@ export function ApiKeyInput({
             modelConfig.onCustomModelChange && (
               <input
                 type="text"
-                placeholder="Enter custom model ID (e.g., gemini-pro)"
+                placeholder="Enter custom model ID (e.g., gemini-4-hydrogen)"
                 className="w-full px-3 py-2 rounded-md border border-cyan-medium bg-background"
                 value={modelConfig.customModel || ""}
                 onChange={(e) =>

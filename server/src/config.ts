@@ -118,22 +118,22 @@ export function loadConfig(): ServerConfig {
       vertex: {
         projectId: process.env.VERTEX_PROJECT_ID || "",
         location: process.env.VERTEX_LOCATION || "us-central1",
-        model: process.env.VERTEX_MODEL || "gemini-3.1-flash-lite",
+        model: process.env.VERTEX_MODEL || "gemini-3.5-flash-lite",
         serviceAccountJson: process.env.VERTEX_SERVICE_ACCOUNT_JSON,
         apiEndpoint: process.env.VERTEX_API_ENDPOINT,
         apiKey: process.env.VERTEX_API_KEY,
       },
       openai: {
         apiKey: process.env.OPENAI_API_KEY,
-        model: process.env.OPENAI_MODEL || "gpt-5-nano",
+        model: process.env.OPENAI_MODEL || "gpt-6-luna",
       },
       anthropic: {
         apiKey: process.env.ANTHROPIC_API_KEY,
-        model: process.env.ANTHROPIC_MODEL || "claude-haiku-4-5",
+        model: process.env.ANTHROPIC_MODEL || "claude-haiku-5-5",
       },
       grok: {
         apiKey: process.env.GROK_API_KEY,
-        model: process.env.GROK_MODEL || "grok-3-mini",
+        model: process.env.GROK_MODEL || "grok-4.3",
       },
     },
   };

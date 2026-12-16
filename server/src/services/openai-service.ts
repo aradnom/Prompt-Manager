@@ -64,11 +64,14 @@ export class OpenAIService {
       const level = request.thinking.level || "low";
       const effectiveLevel = getClosestThinkingLevel("openai", modelId, level);
       reasoningEffort = (effectiveLevel || "low") as ReasoningEffort;
+    } else if (modelInfo?.thinkingOff) {
+      // Newer models reason by default, so "off" has to be sent explicitly
+      reasoningEffort = modelInfo.thinkingOff as ReasoningEffort;
     }
 
     try {
       console.debug(
-        `OpenAI: Generating content with model: ${modelId}, reasoning: ${reasoningEffort || "off"}`,
+        `OpenAI: Generating content with model: ${modelId}, reasoning: ${reasoningEffort || "default"}`,
       );
 
       // Build request parameters
@@ -82,8 +85,8 @@ export class OpenAIService {
         // Only set reasoning_effort for non-GPT-4 models
         ...(!modelId.startsWith("gpt-4") &&
           reasoningEffort && { reasoning_effort: reasoningEffort }),
-        // GPT-5 models don't support custom temperature
-        ...(!modelId.startsWith("gpt-5") && { temperature: 0.7 }),
+        // Reasoning models (GPT-5 and later) don't support custom temperature
+        ...(modelId.startsWith("gpt-4") && { temperature: 0.7 }),
       };
 
       const response = await clientToUse.chat.completions.create(requestParams);

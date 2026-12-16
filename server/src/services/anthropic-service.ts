@@ -9,7 +9,19 @@ import type {
   ThinkingConfigParam,
 } from "@anthropic-ai/sdk/resources/messages";
 
-// Map our thinking levels to Anthropic budget_tokens
+// The installed SDK's types predate adaptive thinking and effort
+type AnthropicRequestParams = Omit<
+  MessageCreateParamsNonStreaming,
+  "thinking"
+> & {
+  thinking?:
+    | ThinkingConfigParam
+    | { type: "adaptive" }
+    | { type: "between_tools" };
+  output_config?: { effort: "low" | "medium" | "high" };
+};
+
+// Map our thinking levels to Anthropic budget_tokens (Claude 4.5 and earlier)
 // Anthropic minimum is 1024
 const THINKING_BUDGETS: Record<ThinkingLevel, number> = {
   minimal: 1024, // Anthropic's floor is 1024, so minimal == low here
@@ -69,37 +81,61 @@ export class AnthropicService {
     const modelId = userModel || this.config.anthropic.model;
     const modelInfo = getModelInfo("anthropic", modelId);
 
-    // Build thinking config for Anthropic (only if enabled and model supports it)
-    // Anthropic uses: thinking: { type: "enabled", budget_tokens: number }
-    let thinkingConfig: ThinkingConfigParam | undefined;
+    // Claude 4.6+ uses adaptive thinking steered by effort; older models take
+    // an explicit budget_tokens. Sending the wrong one is a 400 on 4.7+.
+    let thinkingParams: Pick<
+      AnthropicRequestParams,
+      "thinking" | "output_config"
+    > = {};
     if (request.thinking?.enabled && modelInfo?.hasThinking) {
-      const level = request.thinking.level || "low";
-      const effectiveLevel = getClosestThinkingLevel(
-        "anthropic",
-        modelId,
-        level,
-      );
-      thinkingConfig = {
-        type: "enabled",
-        budget_tokens: THINKING_BUDGETS[effectiveLevel || "low"],
-      };
+      const level =
+        getClosestThinkingLevel(
+          "anthropic",
+          modelId,
+          request.thinking.level || "low",
+        ) || "low";
+      if (modelInfo.adaptiveThinking) {
+        thinkingParams = {
+          thinking: { type: "adaptive" },
+          output_config: { effort: level === "minimal" ? "low" : level },
+        };
+      } else {
+        // The budget counts toward max_tokens and must be smaller than it, so
+        // leave at least half for the response
+        const maxBudget = Math.max(1024, Math.floor(this.config.maxTokens / 2));
+        thinkingParams = {
+          thinking: {
+            type: "enabled",
+            budget_tokens: Math.min(THINKING_BUDGETS[level], maxBudget),
+          },
+        };
+      }
+    } else if (modelInfo?.thinkingOff === "none") {
+      thinkingParams = { thinking: { type: "disabled" } };
+    } else if (modelInfo?.thinkingOff === "between_tools") {
+      thinkingParams = { thinking: { type: "between_tools" } };
+    } else if (modelInfo?.thinkingOff) {
+      // Thinking is always on for this model; keep it to a minimum
+      thinkingParams = { output_config: { effort: "low" } };
     }
 
     try {
       console.debug(
-        `Anthropic: Generating content with model: ${modelId}, thinking: ${thinkingConfig ? `enabled (${request.thinking?.level || "low"})` : "off"}`,
+        `Anthropic: Generating content with model: ${modelId}, thinking: ${JSON.stringify(thinkingParams)}`,
       );
 
       // Build request params
-      const requestParams: MessageCreateParamsNonStreaming = {
+      const requestParams: AnthropicRequestParams = {
         model: modelId,
         max_tokens: this.config.maxTokens,
         system: systemPrompt,
         messages: [{ role: "user", content: request.text }],
-        ...(thinkingConfig && { thinking: thinkingConfig }),
+        ...thinkingParams,
       };
 
-      const response = await clientToUse.messages.create(requestParams);
+      const response = await clientToUse.messages.create(
+        requestParams as MessageCreateParamsNonStreaming,
+      );
 
       // Filter out thinking blocks from response, only get text content
       const textContent = response.content.find(

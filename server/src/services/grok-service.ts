@@ -60,17 +60,20 @@ export class GrokService {
     const modelInfo = getModelInfo("grok", modelId);
 
     // Determine reasoning effort based on thinking config (only if enabled and model supports it)
-    // Grok uses reasoning_effort like OpenAI: "low", "high"
+    // Grok uses reasoning_effort like OpenAI; supported values vary by model
     let reasoningEffort: ReasoningEffort | undefined;
     if (request.thinking?.enabled && modelInfo?.hasThinking) {
       const level = request.thinking.level || "low";
       const effectiveLevel = getClosestThinkingLevel("grok", modelId, level);
       reasoningEffort = (effectiveLevel || "low") as ReasoningEffort;
+    } else if (modelInfo?.thinkingOff) {
+      // Newer models reason by default, so "off" has to be sent explicitly
+      reasoningEffort = modelInfo.thinkingOff as ReasoningEffort;
     }
 
     try {
       console.debug(
-        `Grok: Generating content with model: ${modelId}, reasoning: ${reasoningEffort || "off"}`,
+        `Grok: Generating content with model: ${modelId}, reasoning: ${reasoningEffort || "default"}`,
       );
 
       // Build request params

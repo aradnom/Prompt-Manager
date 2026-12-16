@@ -46,25 +46,25 @@ function createTestConfig(): LLMConfig {
   return {
     allowedTargets: new Set(["openai", "anthropic", "vertex", "grok"]),
     lmStudioUrl: "",
-    // When thinking is enabled, need more tokens (Anthropic requires max_tokens > budget_tokens)
-    maxTokens: TEST_THINKING ? 2048 : 100,
+    // Thinking counts toward this limit, and some models can't turn it off
+    maxTokens: 2048,
     vertex: {
       projectId: process.env.VERTEX_PROJECT_ID || "",
       location: process.env.VERTEX_LOCATION || "us-central1",
-      model: "gemini-3.1-flash-lite",
+      model: "gemini-3.5-flash-lite",
       apiKey: process.env.VERTEX_API_KEY,
     },
     openai: {
       apiKey: process.env.OPENAI_API_KEY,
-      model: "gpt-5-nano",
+      model: "gpt-6-luna",
     },
     anthropic: {
       apiKey: process.env.ANTHROPIC_API_KEY,
-      model: "claude-haiku-4-5",
+      model: "claude-haiku-5-5",
     },
     grok: {
       apiKey: process.env.GROK_API_KEY,
-      model: "grok-3-mini",
+      model: "grok-4.3",
     },
   };
 }

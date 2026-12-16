@@ -13,8 +13,8 @@ Fields:
 
 Other notes:
 
-- `MINIMAL` and `MEDIUM` are Gemini 3 Flash only
-- Thinking cannot be turned off for Gemini 3 Pro
+- Gemini 3 and 4 models use `thinkingLevel`; supported values vary by model (Gemini 4, 3.8 Flash and 3.1 Pro reject `MINIMAL`)
+- Thinking cannot be fully turned off on these models, only lowered
 - I _think_ for Gemini 2.5 and ealier, only `thinkingBudget` is supported
 
 ## OpenAI
@@ -33,6 +33,8 @@ Other notes:
 - All models before gpt-5.1 default to medium reasoning effort, and do not support none.
 - The gpt-5-pro model defaults to (and only supports) high reasoning effort.
 - xhigh is supported for all models after gpt-5.1-codex-max.
+- gpt-5.5, gpt-5.6-\*, gpt-6-luna and gpt-6.1-terra default to medium and accept none.
+- gpt-6.1-sol, gpt-6.2-sol and the Astra models reject none; low is the floor.
 
 ## Anthropic
 
@@ -48,6 +50,8 @@ Other notes:
 
 - When enabled, responses include thinking content blocks showing Claude's thinking process before the final answer. Might have to filter the thinking blocks out.
 - `budget` minimum is 1024
+- Claude 4.7 and later reject `enabled`/`budget_tokens`; use `adaptive` plus `output_config.effort`
+- Thinking is on by default from the Claude 5 generation. `disabled` works on Opus 5, Sonnet 5 and Haiku 5.5; Sonnet 5.5 takes `between_tools` instead; Opus 5.5 and Fable can't turn it off
 
 ## Grok
 
@@ -57,9 +61,10 @@ Docs:
 
 Fields:
 
-- `reasoning_effort`: string, values are `low` and `high`
+- `reasoning_effort`: string, values vary by model
 
 Other notes:
 
-- `reasoning_effort` not supported by grok-4 and will result in error if used with grok-4
-- Other docs say "Only grok-3-mini supports reasoning_effort," so vanilla grok-3 might not...?
+- grok-4.5, 4.6 and 4.7 accept low, medium and high (default) and can't turn reasoning off
+- grok-4.3 also accepts none; it defaults to low
+- The docs don't list `reasoning_effort` for grok-4.20-0309-\*, so we don't send it
