@@ -10,7 +10,7 @@
 # ---------------------------------------------------------------------------
 # Build stage
 # ---------------------------------------------------------------------------
-FROM node:24.13-alpine3.23 AS build
+FROM node:24-alpine3.24 AS build
 
 WORKDIR /app
 
@@ -23,7 +23,7 @@ RUN npm run build
 # ---------------------------------------------------------------------------
 # Production stage
 # ---------------------------------------------------------------------------
-FROM node:24.13-alpine3.23
+FROM node:24-alpine3.24
 
 # Useful for debugging inside the container, uncomment if needed
 # RUN apk add --no-cache vim git
